@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>铁翼苍穹 · IRON WINGS</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<!-- 启动 -->
+<div id="boot" class="screen show center">
+  <div class="boot-box">
+    <div class="brand-xl">铁翼苍穹</div>
+    <div class="brand-sub">IRON WINGS · 3D 空战</div>
+    <div class="boot-bar"><i></i></div>
+    <div class="boot-tip">正在连接指挥部…</div>
+  </div>
+</div>
+
+<!-- 登录 / 注册 -->
+<div id="auth" class="screen center">
+  <div class="auth-card">
+    <div class="brand-xl">铁翼苍穹</div>
+    <div class="brand-sub">IRON WINGS · 3D 空战</div>
+    <div class="tabs" id="auth-tabs">
+      <button class="tab active" data-action="login">登录</button>
+      <button class="tab" data-action="register">注册</button>
+    </div>
+    <label class="field">
+      <span>飞行员代号</span>
+      <input id="auth-callsign" maxlength="16" autocomplete="username" placeholder="2-16 位中文 / 字母 / 数字">
+    </label>
+    <label class="field">
+      <span>密码</span>
+      <input id="auth-password" type="password" maxlength="32" autocomplete="current-password" placeholder="4-32 位">
+    </label>
+    <div id="auth-msg" class="auth-msg"></div>
+    <button id="auth-submit" class="btn primary wide">登录</button>
+    <button id="auth-guest" class="btn ghost wide">游客试玩（本地存档）</button>
+    <div class="auth-tip">注册后存档会保存在服务器，换设备也能继续飞。</div>
+  </div>
+</div>
+
+<!-- 机库主菜单 -->
+<div id="menu" class="screen">
+  <header class="topbar">
+    <div class="brand">铁翼苍穹 <small>IRON WINGS</small></div>
+    <div class="top-stats">
+      <span class="chip">飞行员 <b id="ui-callsign">-</b></span>
+      <span class="chip coin">金币 <b id="ui-coins">0</b></span>
+      <span class="chip">进度 <b id="ui-progress">1</b>/100</span>
+      <span class="chip">总击杀 <b id="ui-kills">0</b></span>
+      <button id="btn-mute" class="icon-btn" title="音效开关">音效：开</button>
+      <button id="btn-logout" class="btn small ghost">退出</button>
+    </div>
+  </header>
+
+  <aside class="panel left">
+    <nav class="tabs" id="hangar-tabs">
+      <button class="tab active" data-tab="jets">战机</button>
+      <button class="tab" data-tab="skins">涂装</button>
+      <button class="tab" data-tab="upgrades">改装</button>
+      <button class="tab" data-tab="supplies">补给</button>
+    </nav>
+    <div id="tab-jets" class="tab-body"></div>
+    <div id="tab-skins" class="tab-body hidden"></div>
+    <div id="tab-upgrades" class="tab-body hidden"></div>
+    <div id="tab-supplies" class="tab-body hidden"></div>
+  </aside>
+
+  <div class="launch">
+    <div class="mode-row">
+      <span class="label">作战模式</span>
+      <div id="mode-switch" class="seg">
+        <button data-mode="solo">单机</button>
+        <button data-mode="wingman">僚机</button>
+        <button data-mode="duo">双人</button>
+      </div>
+      <div id="wingman-pick" class="wingman-pick"></div>
+    </div>
+    <div id="ui-mode-hint" class="mode-hint"></div>
+    <div class="mission-row">
+      <div class="mission">
+        <div class="mission-title">第 <b id="ui-level">1</b> 关 · <span id="ui-levelname">近海巡航</span></div>
+        <div class="mission-sub" id="ui-mission-sub">目标：击落 7 架敌机</div>
+      </div>
+      <button id="btn-start" class="btn primary big">出击</button>
+    </div>
+  </div>
+
+  <footer class="foot">
+    <span>鼠标 / WASD 操纵 · 左键 / 空格 机炮 · 右键 / F 导弹 · Shift 加力 · Q 飞刃 · Esc 暂停</span>
+    <span id="ui-eggs" class="egg" title="机库里藏着 3 个彩蛋">彩蛋 0/3</span>
+  </footer>
+</div>
+
+<!-- 战斗 HUD -->
+<div id="hud" class="hidden">
+  <div id="damage-flash"></div>
+  <div class="hud-top">
+    <div class="hud-level">第 <b id="hud-level">1</b> 关 · <span id="hud-levelname"></span></div>
+    <div class="hud-center">
+      <span class="hud-tag">击落 <b id="hud-kills">0</b> / <span id="hud-total">0</span></span>
+      <span class="hud-tag coin">本次金币 <b id="hud-runcoins">0</b></span>
+      <span class="hud-tag" id="hud-mode-tag">单机模式</span>
+    </div>
+    <div class="hud-timer" id="hud-timer">00:00</div>
+  </div>
+
+  <div class="hud-left">
+    <div class="hud-plane">P1 <span id="hud-p1-name">F-16 战隼</span></div>
+    <div class="bar hp"><i id="hud-hp-fill"></i></div>
+    <div class="hud-hp-text"><span id="hud-hp-text">100</span> / <span id="hud-hp-max">100</span></div>
+    <div class="hud-plane p2 hidden" id="hud-p2">P2 <span id="hud-p2-name"></span></div>
+    <div class="bar hp p2 hidden" id="hud-p2-bar"><i id="hud-hp2-fill"></i></div>
+    <div class="hud-hp-text p2 hidden" id="hud-p2-text-wrap"><span id="hud-hp2-text">0</span></div>
+  </div>
+
+  <div class="hud-right">
+    <div class="hud-item">导弹 <b id="hud-missiles">0 / 4</b></div>
+    <div class="hud-item">飞刃 <b id="hud-knife">0</b></div>
+    <div class="hud-item">备用机 <b id="hud-reserves">0</b></div>
+    <div class="hud-item">空速 <b id="hud-speed">0</b></div>
+    <div class="hud-item">高度 <b id="hud-alt">0</b></div>
+  </div>
+
+  <div id="crosshair"><i></i></div>
+  <div id="hud-msg"></div>
+  <div class="hud-help" id="ui-hud-help"></div>
+</div>
+
+<!-- 暂停 -->
+<div id="pause" class="overlay hidden">
+  <div class="dialog">
+    <h2>任务暂停</h2>
+    <p class="dialog-sub">调整呼吸，检查你的瞄准。</p>
+    <button id="btn-resume" class="btn primary wide">继续战斗</button>
+    <button id="btn-quit" class="btn ghost wide">放弃任务返回机库</button>
+  </div>
+</div>
+
+<!-- 结算 -->
+<div id="result" class="overlay hidden">
+  <div class="dialog result-dialog">
+    <div id="result-badge" class="result-badge">MISSION CLEAR</div>
+    <h2 id="result-title">任务完成</h2>
+    <p id="result-sub" class="dialog-sub"></p>
+    <div id="result-grid" class="result-grid"></div>
+    <div class="result-actions">
+      <button id="btn-next" class="btn primary">下一关</button>
+      <button id="btn-retry" class="btn ghost">再来一次</button>
+      <button id="btn-back" class="btn ghost">返回机库</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast-wrap"></div>
+
+<script src="{{ url_for('static', filename='three.min.js') }}"></script>
+<script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
